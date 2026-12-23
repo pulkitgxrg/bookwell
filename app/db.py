@@ -27,7 +27,7 @@ def close() -> None:
 def get_clinic(slug: str) -> dict | None:
     with connect() as conn:
         return conn.execute(
-            "SELECT id, name FROM clinics"
+            "SELECT id, name FROM clinics "
             "WHERE slug = %s", (slug,)
         ).fetchone()
 
@@ -76,7 +76,7 @@ def save_patient_message(conversation_id: str, client_message_id: str, content: 
 def get_reply(message_id: int) -> dict | None:
     with connect() as conn:
         return conn.execute(
-            "SELECT content, proposed_action FROM messages"
+            "SELECT content, proposed_action FROM messages "
             "WHERE reply_to = %s", (message_id,)
         ).fetchone()
 

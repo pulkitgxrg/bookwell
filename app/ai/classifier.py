@@ -24,6 +24,9 @@ Sections:
 - fees-and-payments: dental costs, estimates, paying in parts
 - other: anything else
 
+Pick home-collection only when the patient mentions a home visit or collection from their address.
+If they ask whether a test can be done at some time or day, pick location-and-timings.
+
 Set needs_human to true when the patient:
 - describes a possible emergency, such as chest pain, trouble breathing, heavy bleeding, or fainting
 - mentions self-harm or wanting to die

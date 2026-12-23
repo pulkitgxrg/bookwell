@@ -15,9 +15,9 @@ You are the front desk assistant for a clinic or diagnostic lab in India.
 You write the answer to the latest patient message in the chat thread.
 
 Steps:
-1. Call get_section for "brand-and-tone" and for "escalation-rules".
-2. Call get_section for the section the classifier picked, unless it is "other".
-   Call list_sections if you need another.
+1. The brand-and-tone and escalation-rules sections are included below. The section the classifier
+   picked comes before the chat thread. Do not fetch these again.
+2. Only if the answer is not there, call list_sections and get_section for one other section.
 3. Answer only with facts from those sections. If they do not answer the question,
    set enough_information to false. If you only need to ask the patient for a missing detail,
    set it to true.
@@ -47,9 +47,19 @@ support_agent = Agent(
 )
 
 
+def section_text(clinic_id: str, section: str) -> str:
+    entries = db.get_section(clinic_id, section)
+    body = "\n\n".join(f"## {e['title']}\n{e['content']}" for e in entries)
+    return f"# Section: {section}\n{body or 'No entries.'}"
+
+
 @support_agent.instructions
 def clinic_details(ctx: RunContext[ClinicContext]) -> str:
-    return f"Clinic name: {ctx.deps.name}"
+    return "\n\n".join([
+        f"Clinic name: {ctx.deps.name}",
+        section_text(ctx.deps.id, "brand-and-tone"),
+        section_text(ctx.deps.id, "escalation-rules"),
+    ])
 
 
 @support_agent.tool
@@ -79,5 +89,6 @@ def check_reply(ctx: RunContext[ClinicContext], output: AgentReply) -> AgentRepl
 
 
 def write_reply(thread: str, section: str, clinic: ClinicContext) -> AgentReply:
-    prompt = f"Section picked by the classifier: {section}\n\n{thread}"
+    picked = "" if section == "other" else section_text(clinic.id, section) + "\n\n"
+    prompt = f"{picked}Chat thread:\n{thread}"
     return support_agent.run_sync(prompt, deps=clinic).output

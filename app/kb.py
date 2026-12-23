@@ -1,11 +1,4 @@
-"""Clinic knowledge base: short entries, written by the clinic.
-
-For administrative information and the bot's own rules (tone, escalation).
-Each clinic's whole knowledge base is small enough to give to the agent in
-full, so there is no search step and no embeddings.
-
-Slots, prices and report status don't belong here. Query those with SQL.
-"""
+"""Edit a clinic's knowledge base entries. Used by the /clinics/.../kb API."""
 
 from datetime import datetime
 from uuid import UUID
@@ -61,15 +54,3 @@ def delete_entry(clinic_id: UUID, entry_id: int) -> bool:
             (clinic_id, entry_id),
         )
         return cursor.rowcount > 0
-
-
-def as_text(clinic_id: UUID) -> str:
-    """The clinic's whole knowledge base as Markdown, for the agent's instructions."""
-    parts = []
-    section = None
-    for entry in list_entries(clinic_id):
-        if entry.section != section:
-            section = entry.section
-            parts.append(f"# {section}")
-        parts.append(f"## {entry.title}\n{entry.content}")
-    return "\n\n".join(parts)
