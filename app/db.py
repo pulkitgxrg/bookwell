@@ -114,3 +114,97 @@ def update_conversation(
             "reason = %s, updated_at = now() WHERE id = %s AND status <> 'escalated'",
             (status, section, proposed_action, reason, conversation_id),
         )
+
+
+def list_clinics() -> list[dict]:
+    with connect() as conn:
+        return conn.execute("SELECT slug, name FROM clinics ORDER BY name").fetchall()
+
+
+def find_conversation(clinic_id: str, session_id: str) -> dict | None:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT id, status FROM conversations WHERE clinic_id = %s AND session_id = %s",
+            (clinic_id, session_id),
+        ).fetchone()
+
+
+def list_messages(conversation_id: str) -> list[dict]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT id, client_message_id, sender, content, proposed_action, created_at "
+            "FROM messages WHERE conversation_id = %s ORDER BY id",
+            (conversation_id,),
+        ).fetchall()
+
+
+def list_conversations(clinic_slug: str | None, status: str | None, limit: int = 200) -> list[dict]:
+    """Escalated conversations first, then the most recently active."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT c.id, k.slug AS clinic_slug, k.name AS clinic_name, c.status, c.section, "
+            "c.updated_at, m.sender AS last_sender, left(m.content, 160) AS last_message "
+            "FROM conversations c "
+            "JOIN clinics k ON k.id = c.clinic_id "
+            "LEFT JOIN LATERAL ("
+            "SELECT sender, content FROM messages WHERE conversation_id = c.id "
+            "ORDER BY id DESC LIMIT 1"
+            ") m ON true "
+            "WHERE (%s::text IS NULL OR k.slug = %s) AND (%s::text IS NULL OR c.status = %s) "
+            "ORDER BY (c.status = 'escalated') DESC, c.updated_at DESC LIMIT %s",
+            (clinic_slug, clinic_slug, status, status, limit),
+        ).fetchall()
+
+
+def get_conversation(conversation_id: str) -> dict | None:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT c.id, k.slug AS clinic_slug, k.name AS clinic_name, c.status, c.section, "
+            "c.reason, c.proposed_action, c.updated_at "
+            "FROM conversations c JOIN clinics k ON k.id = c.clinic_id WHERE c.id = %s",
+            (conversation_id,),
+        ).fetchone()
+
+
+def save_staff_reply(conversation_id: str, content: str) -> dict | None:
+    """Add a staff message. Returns None unless the conversation is escalated."""
+    with connect() as conn:
+        return conn.execute(
+            "WITH escalated AS ("
+            "UPDATE conversations SET updated_at = now() "
+            "WHERE id = %s AND status = 'escalated' RETURNING id"
+            ") "
+            "INSERT INTO messages (conversation_id, sender, content) "
+            "SELECT id, 'staff', %s FROM escalated "
+            "RETURNING id, client_message_id, sender, content, proposed_action, created_at",
+            (conversation_id, content),
+        ).fetchone()
+
+
+def resolve_conversation(conversation_id: str) -> bool:
+    """Hand an escalated conversation back to the bot."""
+    with connect() as conn:
+        cursor = conn.execute(
+            "UPDATE conversations SET status = 'answered', updated_at = now() "
+            "WHERE id = %s AND status = 'escalated'",
+            (conversation_id,),
+        )
+        return cursor.rowcount > 0
+
+
+def list_entries(clinic_id: str) -> list[dict]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT id, section, title, content, updated_at FROM knowledge_base "
+            "WHERE clinic_id = %s ORDER BY section, id",
+            (clinic_id,),
+        ).fetchall()
+
+
+def update_entry(entry_id: int, title: str, content: str) -> dict | None:
+    with connect() as conn:
+        return conn.execute(
+            "UPDATE knowledge_base SET title = %s, content = %s, updated_at = now() "
+            "WHERE id = %s RETURNING id, section, title, content, updated_at",
+            (title, content, entry_id),
+        ).fetchone()

@@ -17,4 +17,5 @@ dev = [
     "ipykernel>=7.4.0",
     "nest-asyncio>=1.6.0",
     "pydantic-evals>=2.83.0",
+    "pytest>=9.2.0",
 ]
