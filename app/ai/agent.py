@@ -5,6 +5,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 
 from app import db
 from app.ai.context import ClinicContext
+from app.ai.run import run_agent
 from app.ai.schemas import AgentReply
 from app.config import settings
 
@@ -91,4 +92,4 @@ def check_reply(ctx: RunContext[ClinicContext], output: AgentReply) -> AgentRepl
 def write_reply(thread: str, section: str, clinic: ClinicContext) -> AgentReply:
     picked = "" if section == "other" else section_text(clinic.id, section) + "\n\n"
     prompt = f"{picked}Chat thread:\n{thread}"
-    return support_agent.run_sync(prompt, deps=clinic).output
+    return run_agent(support_agent, prompt, clinic)
