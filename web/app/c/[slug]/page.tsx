@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chat } from "@/components/chat/chat";
-import { DemoLabel, EmergencyNotice, Wordmark } from "@/components/notices";
+import { EmergencyNotice, Wordmark } from "@/components/notices";
 import { getClinic } from "@/lib/clinics";
 
 const ASSISTANT_NOTICE = "You are chatting with an automated assistant, not a person.";
@@ -46,10 +46,7 @@ export default async function ChatPage({ params }: PageProps<"/c/[slug]">) {
             >
               <ArrowLeft aria-hidden className="size-5" />
             </Link>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-              <h1 className="text-lg leading-tight font-medium">{clinic.name}</h1>
-              <DemoLabel />
-            </div>
+            <h1 className="text-lg leading-tight font-medium">{clinic.name}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t bg-muted px-4 py-2 text-xs md:hidden">
             <p className="text-muted-foreground">{ASSISTANT_NOTICE}</p>

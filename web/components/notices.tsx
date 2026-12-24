@@ -1,13 +1,5 @@
 import { Phone } from "lucide-react";
 
-export function DemoLabel() {
-  return (
-    <span className="shrink-0 rounded-full border border-primary bg-accent px-2.5 py-1 text-xs font-medium text-brand-text">
-      Demo: fictional clinic
-    </span>
-  );
-}
-
 export function EmergencyNotice() {
   return (
     <p className="flex items-center gap-2 font-medium">

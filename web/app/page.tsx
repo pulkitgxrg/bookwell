@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { DemoLabel, EmergencyNotice, Wordmark } from "@/components/notices";
+import { EmergencyNotice, Wordmark } from "@/components/notices";
 import { getClinics } from "@/lib/clinics";
 
 export default async function Home() {
@@ -9,9 +9,8 @@ export default async function Home() {
   return (
     <div className="min-h-dvh bg-muted md:p-4">
       <div className="mx-auto flex min-h-dvh max-w-6xl flex-col bg-background md:min-h-[calc(100dvh-2rem)] md:rounded-3xl md:border">
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b px-4 py-4 sm:px-8">
+        <header className="border-b px-4 py-4 sm:px-8">
           <Wordmark />
-          <DemoLabel />
         </header>
 
         <main className="flex-1 px-4 py-10 sm:px-8 sm:py-16">
@@ -43,9 +42,8 @@ export default async function Home() {
           )}
         </main>
 
-        <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t px-4 py-5 text-sm sm:px-8">
+        <footer className="border-t px-4 py-5 text-sm sm:px-8">
           <EmergencyNotice />
-          <p className="text-muted-foreground">Every clinic here is fictional.</p>
         </footer>
       </div>
     </div>
