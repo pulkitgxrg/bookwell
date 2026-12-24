@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+import pytest
+
 
 def send(client, text, slug="clinic-a", message_id=None):
     return client.post(
@@ -40,7 +42,6 @@ def test_one_session_cannot_read_another(browser):
     assert history(second)["messages"] == []
     send(second, "hello")
     assert "private" not in str(history(second))
-    # The same browser has a separate chat with each clinic.
     assert history(first, "clinic-b")["messages"] == []
 
 
@@ -71,7 +72,8 @@ def test_escalation_hides_reason_and_action_from_patient(browser):
 def test_error_then_retry_keeps_one_message_and_one_chat(browser, staff):
     patient, message_id = browser(), uuid4()
     history(patient)  # the page loads the history first
-    assert send(patient, "error please", message_id=message_id).status_code == 503
+    with pytest.raises(RuntimeError, match="Canned error"):
+        send(patient, "error please", message_id=message_id)
     assert send(patient, "error please", message_id=message_id).status_code == 200
     assert send(patient, "error please", message_id=message_id).status_code == 200
 

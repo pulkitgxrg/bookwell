@@ -2,12 +2,7 @@ import logging
 
 from app import db
 from app.ai.context import ClinicContext
-from app.config import settings
-
-if settings.fake_ai:
-    from app.fake_ai import decide
-else:
-    from app.ai.decide import decide
+from app.ai.decide import decide
 
 logger = logging.getLogger(__name__)
 

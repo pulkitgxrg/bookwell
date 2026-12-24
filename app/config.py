@@ -11,7 +11,6 @@ class Settings(BaseSettings):
     dashboard_password: str = ""
     session_secret: str = ""
     cookie_secure: bool = True
-    fake_ai: bool = False
 
 
 settings = Settings()

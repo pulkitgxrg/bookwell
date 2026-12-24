@@ -1,7 +1,7 @@
 """Runs the tests on a temporary local Postgres that is deleted afterwards.
 
 The settings are replaced before the app is imported, so the tests can't reach the
-database in .env, and FAKE_AI means they never call Gemini.
+database in .env or call Gemini. The canned_decisions fixture stands in for the AI.
 """
 
 import os
@@ -59,10 +59,11 @@ def pytest_configure(config: pytest.Config) -> None:
         DASHBOARD_PASSWORD="test-password",
         SESSION_SECRET="test-secret",
         COOKIE_SECURE="false",
-        FAKE_AI="true",
+        CLASSIFIER_MODEL="test",
+        AGENT_MODEL="test",
     )
     with psycopg.connect(url) as conn:
-        conn.execute((ROOT / "schema.sql").read_text())
+        conn.execute((ROOT / "app" / "schema.sql").read_text())
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -89,6 +90,34 @@ def fresh_data():
         )
     auth._login_attempts.reset("login")
     main._chat_limit._events.clear()
+
+
+@pytest.fixture(autouse=True)
+def canned_decisions(monkeypatch):
+    """Replace the AI. The latest patient message decides the result."""
+    from app import chat
+    from app.ai.schemas import Decision
+
+    failed = set()
+
+    def decide(thread, clinic, has_attachments=False):
+        text = [line for line in thread.splitlines() if line.startswith("Patient: ")][-1]
+        if "error" in text and thread not in failed:
+            failed.add(thread)
+            raise RuntimeError("Canned error")
+        if "human" in text:
+            return Decision(
+                action="escalate",
+                section="other",
+                reply="A staff member will reply here.",
+                reason="[Test reason] The patient asked for a person",
+                proposed_action="cancel-booking",
+            )
+        return Decision(
+            action="reply", section="other", reply="Canned answer", reason="[Test reason] Canned"
+        )
+
+    monkeypatch.setattr(chat, "decide", decide)
 
 
 @pytest.fixture

@@ -19,7 +19,6 @@ export function Composer({ disabled, onSend }: Props) {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    // isComposing: Enter is choosing a word in a Hindi or other input keyboard.
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       submit();

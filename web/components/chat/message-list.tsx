@@ -24,8 +24,10 @@ export function MessageList({ items, isSending, onRetry }: Props) {
 
   useLayoutEffect(() => {
     const element = scroller.current;
-    // Don't pull the patient down while they read older messages, unless they just sent one.
-    if (element && (isNearBottom.current || isSending)) element.scrollTop = element.scrollHeight;
+
+    if (element && (isNearBottom.current || isSending)) {
+      element.scrollTop = element.scrollHeight;
+    }
   }, [items.length, isSending]);
 
   return (

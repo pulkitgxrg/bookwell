@@ -1,4 +1,3 @@
-import logging
 from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -11,10 +10,7 @@ from app.admin_routes import login_router, router as admin_router
 from app.ai.context import ClinicContext
 from app.chat import handle_message
 from app.config import settings
-from app.fake_ai import FakeAIError
 from app.rate_limit import RateLimiter
-
-logger = logging.getLogger(__name__)
 
 SessionCookie = Annotated[UUID | None, Cookie()]
 
@@ -23,8 +19,6 @@ _chat_limit = RateLimiter(limit=10, seconds=60)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if settings.fake_ai:
-        logger.warning("FAKE_AI is on: patients get canned replies")
     yield
     db.close()
 
@@ -68,7 +62,6 @@ def history(slug: str, response: Response, session_id: SessionCookie = None) -> 
     """The messages of this browser's own chat."""
     clinic = find_clinic(slug)
     if session_id is None:
-        # Set before the first message, so a retry of that message stays in the same chat.
         set_session_cookie(response, uuid4())
         return {"status": "open", "messages": []}
 
@@ -93,7 +86,4 @@ def chat(
     set_session_cookie(response, session_id)
     clinic_id = str(row["id"])
     clinic = ClinicContext(id=clinic_id, name=row["name"], sections=db.list_sections(clinic_id))
-    try:
-        return handle_message(clinic, str(session_id), str(body.message_id), body.text)
-    except FakeAIError as exc:
-        raise HTTPException(503, "Something went wrong. Please try again.") from exc
+    return handle_message(clinic, str(session_id), str(body.message_id), body.text)

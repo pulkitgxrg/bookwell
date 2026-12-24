@@ -90,7 +90,6 @@ def test_staff_reply_then_resolve(browser, staff):
     assert detail["proposed_action"] == "cancel-booking"
     assert detail["reason"].startswith("[Test reason]")
 
-    # The bot stays quiet while staff own the chat.
     send(patient, "are you there?")
     assert staff.post(f"{url}/messages", json={"text": "Hello from staff"}).status_code == 201
     chat = history(patient)
