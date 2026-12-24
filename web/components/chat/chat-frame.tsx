@@ -1,24 +1,11 @@
 import { ArrowLeft } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Chat } from "@/components/chat/chat";
+import type { ReactNode } from "react";
 import { EmergencyNotice, Wordmark } from "@/components/notices";
-import { getClinic } from "@/lib/clinics";
 
 const ASSISTANT_NOTICE = "You are chatting with an automated assistant, not a person.";
 
-export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {
-  const { slug } = await params;
-  const clinic = await getClinic(slug);
-  return { title: clinic?.name };
-}
-
-export default async function ChatPage({ params }: PageProps<"/c/[slug]">) {
-  const { slug } = await params;
-  const clinic = await getClinic(slug);
-  if (!clinic) notFound();
-
+export function ChatFrame({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <div className="flex h-dvh bg-muted md:p-4">
       <aside className="hidden w-64 shrink-0 flex-col gap-8 p-4 pr-8 md:flex">
@@ -46,7 +33,7 @@ export default async function ChatPage({ params }: PageProps<"/c/[slug]">) {
             >
               <ArrowLeft aria-hidden className="size-5" />
             </Link>
-            <h1 className="text-lg leading-tight font-medium">{clinic.name}</h1>
+            <h1 className="text-lg leading-tight font-medium">{title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t bg-muted px-4 py-2 text-xs md:hidden">
             <p className="text-muted-foreground">{ASSISTANT_NOTICE}</p>
@@ -54,7 +41,7 @@ export default async function ChatPage({ params }: PageProps<"/c/[slug]">) {
           </div>
         </header>
 
-        <Chat key={clinic.slug} slug={clinic.slug} />
+        {children}
       </main>
     </div>
   );

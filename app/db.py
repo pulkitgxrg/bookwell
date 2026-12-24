@@ -201,6 +201,15 @@ def list_entries(clinic_id: str) -> list[dict]:
         ).fetchall()
 
 
+def create_entry(clinic_id: str, section: str, title: str, content: str) -> dict:
+    with connect() as conn:
+        return conn.execute(
+            "INSERT INTO knowledge_base (clinic_id, section, title, content) "
+            "VALUES (%s, %s, %s, %s) RETURNING id, section, title, content, updated_at",
+            (clinic_id, section, title, content),
+        ).fetchone()
+
+
 def update_entry(entry_id: int, title: str, content: str) -> dict | None:
     with connect() as conn:
         return conn.execute(

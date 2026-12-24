@@ -12,6 +12,8 @@ ADMIN_ROUTES = [
     ("POST", f"/api/admin/conversations/{uuid4()}/messages"),
     ("POST", f"/api/admin/conversations/{uuid4()}/resolve"),
     ("GET", "/api/admin/knowledge-base?clinic=clinic-a"),
+    ("GET", "/api/admin/knowledge-base/sections"),
+    ("POST", "/api/admin/knowledge-base"),
     ("PUT", "/api/admin/knowledge-base/1"),
 ]
 
@@ -143,3 +145,27 @@ def test_edit_knowledge_base(staff):
     assert staff.put(f"{url}/{second['id']}", json=clash).status_code == 409
     assert staff.put(f"{url}/{first['id']}", json={"title": " ", "content": "x"}).status_code == 422
     assert staff.put(f"{url}/0", json=clash).status_code == 404
+
+
+def test_add_knowledge_base_entry(staff):
+    from app import db
+
+    url = "/api/admin/knowledge-base"
+    entry = {"clinic": "clinic-b", "section": "reports", "title": " New ", "content": "Placeholder"}
+    assert "reports" in staff.get(f"{url}/sections").json()
+
+    created = staff.post(url, json=entry)
+    assert created.status_code == 201
+    assert created.json()["title"] == "New"
+    assert staff.get(url, params={"clinic": "clinic-b"}).json() == [created.json()]
+    assert len(staff.get(url, params={"clinic": "clinic-a"}).json()) == 2
+
+    # The bot can find it.
+    clinic_id = str(db.get_clinic("clinic-b")["id"])
+    assert db.list_sections(clinic_id) == ["reports"]
+    assert db.get_section(clinic_id, "reports")[0]["content"] == "Placeholder"
+
+    assert staff.post(url, json=entry).status_code == 409
+    assert staff.post(url, json={**entry, "clinic": "nope"}).status_code == 404
+    assert staff.post(url, json={**entry, "section": "other"}).status_code == 422
+    assert staff.post(url, json={**entry, "content": " "}).status_code == 422

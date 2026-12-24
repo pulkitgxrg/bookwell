@@ -3,6 +3,7 @@
 import { cn } from "cn";
 import { Clock, CreditCard, MapPin, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChatSkeleton } from "./chat-skeleton";
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
 import { useChat } from "./use-chat";
@@ -18,7 +19,11 @@ export function Chat({ slug }: { slug: string }) {
   const chat = useChat(slug);
 
   if (chat.status === null) {
-    return <ChatLoading error={chat.loadError} onRetry={chat.reload} />;
+    return chat.loadError ? (
+      <LoadError message={chat.loadError} onRetry={chat.reload} />
+    ) : (
+      <ChatSkeleton />
+    );
   }
 
   const isEmpty = chat.items.length === 0;
@@ -54,21 +59,13 @@ export function Chat({ slug }: { slug: string }) {
   );
 }
 
-function ChatLoading({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      {error ? (
-        <>
-          <p role="alert">{error}</p>
-          <Button variant="outline" className="h-11 px-5" onClick={onRetry}>
-            Try again
-          </Button>
-        </>
-      ) : (
-        <p role="status" className="text-muted-foreground">
-          Loading your chat
-        </p>
-      )}
+      <p role="alert">{message}</p>
+      <Button variant="outline" className="h-11 px-5" onClick={onRetry}>
+        Try again
+      </Button>
     </div>
   );
 }

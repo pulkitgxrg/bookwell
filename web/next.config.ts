@@ -1,11 +1,6 @@
 import type { NextConfig } from "next";
-import { API_URL } from "./lib/api-url";
 
 const nextConfig: NextConfig = {
-  rewrites: () => [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }],
-  experimental: {
-    proxyTimeout: 120_000,
-  },
   turbopack: {
     rules: {
       "*.css": {

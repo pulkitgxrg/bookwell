@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -6,8 +6,12 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, StringConstraints
 
 from app import db
+from app.ai.schemas import Section
 from app.auth import log_in, log_out, require_admin
 from app.config import settings
+
+KB_SECTIONS = sorted({*get_args(Section), "brand-and-tone", "escalation-rules"} - {"other"})
+DUPLICATE_TITLE = "This section already has an entry with that title"
 
 login_router = APIRouter(prefix="/api/admin", tags=["admin"])
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -25,6 +29,11 @@ class StaffReply(BaseModel):
 class EntryUpdate(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class NewEntry(EntryUpdate):
+    clinic: str
+    section: str
 
 
 @login_router.post("/login", status_code=204)
@@ -85,12 +94,30 @@ def list_entries(clinic: str) -> list[dict]:
     return db.list_entries(str(row["id"]))
 
 
+@router.get("/knowledge-base/sections")
+def list_kb_sections() -> list[str]:
+    return KB_SECTIONS
+
+
+@router.post("/knowledge-base", status_code=201)
+def create_entry(body: NewEntry) -> dict:
+    clinic = db.get_clinic(body.clinic)
+    if clinic is None:
+        raise HTTPException(404, "Clinic not found")
+    if body.section not in KB_SECTIONS:
+        raise HTTPException(422, "Choose a section from the list")
+    try:
+        return db.create_entry(str(clinic["id"]), body.section, body.title, body.content)
+    except UniqueViolation as exc:
+        raise HTTPException(409, DUPLICATE_TITLE) from exc
+
+
 @router.put("/knowledge-base/{entry_id}")
 def update_entry(entry_id: int, body: EntryUpdate) -> dict:
     try:
         entry = db.update_entry(entry_id, body.title, body.content)
     except UniqueViolation as exc:
-        raise HTTPException(409, "This section already has an entry with that title") from exc
+        raise HTTPException(409, DUPLICATE_TITLE) from exc
     if entry is None:
         raise HTTPException(404, "Entry not found")
     return entry

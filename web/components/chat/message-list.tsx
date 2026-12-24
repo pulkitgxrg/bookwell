@@ -1,10 +1,8 @@
 import { CircleAlert } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { useStickToBottom } from "@/lib/use-stick-to-bottom";
 import type { ChatItem } from "./use-chat";
-
-const NEAR_BOTTOM_PX = 120;
 
 const STYLES = {
   patient: { row: "items-end", bubble: "rounded-br-md bg-patient" },
@@ -19,26 +17,14 @@ type Props = {
 };
 
 export function MessageList({ items, isSending, onRetry }: Props) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const isNearBottom = useRef(true);
-
-  useLayoutEffect(() => {
-    const element = scroller.current;
-
-    if (element && (isNearBottom.current || isSending)) {
-      element.scrollTop = element.scrollHeight;
-    }
-  }, [items.length, isSending]);
+  const scroll = useStickToBottom(items.length, isSending);
 
   return (
     <div
-      ref={scroller}
+      {...scroll}
       role="region"
       aria-label="Messages"
       tabIndex={0}
-      onScroll={({ currentTarget: el }) => {
-        isNearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
-      }}
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
     >
       <ol className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:px-8">

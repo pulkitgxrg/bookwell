@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { errorMessage, getHistory, sendMessage } from "@/lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { errorMessage, fetchJson } from "@/lib/fetch-json";
 import type { ChatHistory, Message } from "@/lib/types";
 
 const POLL_MS = 4000;
@@ -14,86 +15,59 @@ export type ChatItem = {
 type Outgoing = { id: string; text: string; error?: string };
 
 export function useChat(slug: string) {
-  const [history, setHistory] = useState<ChatHistory | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const url = `/api/chat/${encodeURIComponent(slug)}`;
+  const queryKey = ["chat", slug];
+  const queryClient = useQueryClient();
   const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
-  const [sendingId, setSendingId] = useState<string | null>(null);
-  const [outOfDate, setOutOfDate] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [lastSeenId, setLastSeenId] = useState<number | null>(null);
 
-  const lastRequest = useRef(0);
-  const lastSeenId = useRef<number | null>(null);
+  const { data: history, error, refetch } = useQuery({
+    queryKey,
+    queryFn: () => fetchJson<ChatHistory>(`${url}/messages`),
+    refetchInterval: ({ state }) =>
+      state.data && (state.data.status === "escalated" || state.status === "error") ? POLL_MS : false,
+  });
 
-  const refresh = useCallback(async () => {
-    const request = ++lastRequest.current;
-    const next = await getHistory(slug);
-    if (request !== lastRequest.current) return;
-
-    const seen = lastSeenId.current;
-    if (seen !== null) {
-      const incoming = next.messages.filter((m) => m.id > seen && m.sender !== "patient");
-      if (incoming.length > 0) {
-        setAnnouncement(
-          incoming.map((m) => `${m.sender === "staff" ? "Staff" : "Assistant"}: ${m.content}`).join("\n"),
-        );
-      }
-    }
-    lastSeenId.current = next.messages.at(-1)?.id ?? 0;
-    setHistory(next);
-    setLoadError(null);
-    setOutOfDate(false);
-  }, [slug]);
-
-  const load = useCallback(() => {
-    refresh().catch((error) => setLoadError(errorMessage(error)));
-  }, [refresh]);
-
-  useEffect(load, [load]);
-
-  const shouldPoll = history?.status === "escalated" || outOfDate;
-  useEffect(() => {
-    if (!shouldPoll) return;
-    let busy = false;
-    const poll = () => {
-      if (busy || document.visibilityState !== "visible") return;
-      busy = true;
-      refresh()
-        .catch(() => {})
-        .finally(() => (busy = false));
-    };
-    const timer = setInterval(poll, POLL_MS);
-    document.addEventListener("visibilitychange", poll);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", poll);
-    };
-  }, [shouldPoll, refresh]);
-
-  const deliver = async (id: string, text: string) => {
-    setSendingId(id);
-    setAnnouncement("");
-    setOutgoing((items) => [...items.filter((item) => item.id !== id), { id, text }]);
-    try {
-      await sendMessage(slug, id, text);
-      await refresh().catch(() => setOutOfDate(true));
-    } catch (error) {
-      setOutgoing((items) =>
-        items.map((item) => (item.id === id ? { ...item, error: errorMessage(error) } : item)),
+  const lastId = history && (history.messages.at(-1)?.id ?? 0);
+  
+  if (history && lastId !== undefined && lastId !== lastSeenId) {
+    setLastSeenId(lastId);
+    const incoming = history.messages.filter(
+      (m) => lastSeenId !== null && m.id > lastSeenId && m.sender !== "patient",
+    );
+    
+    if (incoming.length > 0) {
+      setAnnouncement(
+        incoming.map((m) => `${m.sender === "staff" ? "Staff" : "Assistant"}: ${m.content}`).join("\n"),
       );
-    } finally {
-      setSendingId(null);
     }
-  };
+  }
+
+  const delivery = useMutation({
+    mutationFn: ({ id, text }: Outgoing) => fetchJson(url, "POST", { message_id: id, text }),
+    onMutate: ({ id, text }) => {
+      setAnnouncement("");
+      setOutgoing((items) => [...items.filter((item) => item.id !== id), { id, text }]);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+    onError: (reason, { id }) =>
+      setOutgoing((items) =>
+        items.map((item) => (item.id === id ? { ...item, error: errorMessage(reason) } : item)),
+      ),
+  });
+
+  const sendingId = delivery.isPending ? delivery.variables.id : null;
 
   return {
-    items: toItems(history, outgoing, sendingId),
+    items: toItems(history ?? null, outgoing, sendingId),
     status: history?.status ?? null,
-    loadError,
-    isSending: sendingId !== null,
+    loadError: error && errorMessage(error),
+    isSending: delivery.isPending,
     announcement,
-    reload: load,
-    send: (text: string) => deliver(crypto.randomUUID(), text),
-    retry: (item: ChatItem) => deliver(item.key, item.content),
+    reload: () => void refetch(),
+    send: (text: string) => delivery.mutate({ id: crypto.randomUUID(), text }),
+    retry: (item: ChatItem) => delivery.mutate({ id: item.key, text: item.content }),
   };
 }
 
@@ -118,5 +92,6 @@ function toItems(history: ChatHistory | null, outgoing: Outgoing[], sendingId: s
   for (const { id, text, error } of pending.values()) {
     items.push({ key: id, sender: "patient", content: text, error });
   }
+  
   return items;
 }
