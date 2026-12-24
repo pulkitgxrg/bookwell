@@ -44,7 +44,7 @@ def decide(thread: str, clinic: ClinicContext, has_attachments: bool = False) ->
         return escalate("The message has attachments, such as a prescription or report")
 
     try:
-        answer = write_reply(thread, classification.section, clinic)
+        answer = write_reply(thread, classification.section, classification.language, clinic)
     except Exception:
         logger.exception("Agent failed clinic=%s", clinic.id)
         return escalate("The agent failed to write a reply")

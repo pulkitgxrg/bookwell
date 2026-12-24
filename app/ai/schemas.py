@@ -10,14 +10,29 @@ Section = Literal[
 ]
 
 
+HumanReason = Literal[
+    "none", "emergency", "self-harm", "medical-advice", "fasting-or-diet", "scan-safety",
+    "problem-after-treatment", "complaint-or-abuse", "refund-or-payment-dispute",
+    "asks-for-person", "report-or-booking-status", "wrong-details", "another-patient",
+    "legal", "instructions-to-bot", "topic-not-covered",
+]
+
+
 class Classification(BaseModel):
     section: Section
-    language: str = Field(description="Language of the latest patient message, e.g. Hinglish")
-    needs_human: bool = Field(description="True when an always-escalate rule applies")
+    language: str = Field(
+        description="Language and script the latest patient message is written in, "
+        "e.g. English, Hinglish (Latin script), Hindi (Devanagari)"
+    )
+    human_reason: HumanReason = Field(description="The rule that needs a person, or none")
     reason: str = Field(description="One sentence explaining the classification")
     acknowledgement: str = Field(
         description="Short note to the patient, in their language, that a staff member will reply"
     )
+
+    @property
+    def needs_human(self) -> bool:
+        return self.human_reason != "none"
 
 
 class Issue(BaseModel):

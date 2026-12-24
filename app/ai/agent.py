@@ -33,7 +33,8 @@ Steps:
 8. Set action to escalate when an escalation rule applies.
 
 Reply rules:
-- Write in the language and script of the patient's latest message. In Hindi and Hinglish, use "aap".
+- Write in the reply language given with the chat thread, whatever language the sections or earlier
+  messages use. In Hindi and Hinglish, use "aap".
 - Plain text, no Markdown. Keep it short, and ask one question at a time.
 - Follow the brand-and-tone section.
 - If the patient asks, say you are an automated assistant. Never claim to be human.
@@ -89,7 +90,8 @@ def check_reply(ctx: RunContext[ClinicContext], output: AgentReply) -> AgentRepl
     return output
 
 
-def write_reply(thread: str, section: str, clinic: ClinicContext) -> AgentReply:
+def write_reply(thread: str, section: str, language: str, clinic: ClinicContext) -> AgentReply:
     picked = "" if section == "other" else section_text(clinic.id, section) + "\n\n"
-    prompt = f"{picked}Chat thread:\n{thread}"
+    prompt = f"{picked}Chat thread:\n{thread}\n\nReply language: {language}"
+    
     return run_agent(support_agent, prompt, clinic)
